@@ -1,0 +1,189 @@
+<!--
+Telegram Mini App (Web App) - Single-file template
+Filename: telegram-mini-app.html
+
+WHAT THIS IS:
+- A minimal, production-ready Telegram Mini App (Web App) template that runs inside Telegram
+- Uses the Telegram Web Apps JavaScript SDK to interact with the host (bot)
+- Includes: init, examples of sending data to your bot, opening external links, using MainButton, and closing the Web App
+
+HOW TO USE (quick steps):
+1. Create a Telegram Bot via BotFather: send /newbot and follow instructions. Keep the Bot Token.
+2. Host this HTML on a secure HTTPS URL (required by Telegram). Example hosting options: Netlify, Vercel, GitHub Pages with HTTPS, or any VPS with a certificate.
+3. From your bot, send a keyboard or menu button that opens the Web App. Example bot API payload (sendMessage):
+
+   reply_markup: {
+     keyboard: [[{ text: "Open Mini App", web_app: { url: "https://yourdomain.com/telegram-mini-app.html" } }]],
+     resize_keyboard: true
+   }
+
+   Or set the chat menu button to open your web app using setChatMenuButton / setMyCommands with WebAppInfo.
+
+4. When users open the Web App inside Telegram, the SDK (window.Telegram.WebApp) will be available.
+
+IMPORTANT:
+- Telegram requires HTTPS for Web Apps.
+- The Web App communicates with your bot by calling Telegram.WebApp.sendData(), which sends data to your bot as an update of type "web_app_data". Your bot backend must listen for those updates.
+- You can also use deep linking and query strings to pass user-specific info.
+
+LICENSE: Free to use and modify. If you'd like additional features (login, payments, OAuth, database integration), tell me the specifics.
+-->
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Telegram Mini App — Template</title>
+  <!-- Tailwind CDN for quick styling (optional) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Telegram Web Apps SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body class="bg-gray-50 min-h-screen flex items-center justify-center p-4">
+  <div class="max-w-2xl w-full bg-white rounded-2xl shadow-lg p-6">
+    <header class="flex items-center justify-between mb-4">
+      <h1 class="text-xl font-semibold">Telegram Mini App</h1>
+      <div id="status" class="text-sm text-gray-500">Initializing…</div>
+    </header>
+
+    <main>
+      <section class="mb-4">
+        <p class="text-sm text-gray-700">This page demonstrates a Telegram Web App with:
+        <strong> initData display, MainButton usage, sendData to bot, openLink, and close</strong>.</p>
+      </section>
+
+      <section class="mb-4">
+        <h2 class="font-medium">Telegram Data</h2>
+        <pre id="initData" class="mt-2 p-3 bg-gray-100 rounded text-xs text-gray-800 overflow-auto" style="max-height:140px;"></pre>
+      </section>
+
+      <section class="mb-4">
+        <h2 class="font-medium">Send an example payload to your bot</h2>
+        <div class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <input id="name" placeholder="Enter your name" class="p-2 border rounded" />
+          <input id="email" placeholder="email@example.com" class="p-2 border rounded" />
+        </div>
+        <div class="mt-3 flex gap-3">
+          <button id="sendDataBtn" class="px-4 py-2 bg-blue-600 text-white rounded">Send to bot</button>
+          <button id="mainBtnToggle" class="px-4 py-2 border rounded">Toggle MainButton</button>
+          <button id="closeBtn" class="px-4 py-2 border rounded">Close</button>
+        </div>
+      </section>
+
+      <section class="mb-4">
+        <h2 class="font-medium">Open external link</h2>
+        <p class="text-sm text-gray-700 mt-2">You can open links via Telegram's API so the user remains inside the Telegram flow.</p>
+        <div class="mt-2 flex gap-3">
+          <input id="extUrl" placeholder="https://example.com" class="p-2 border rounded w-full" />
+          <button id="openLinkBtn" class="px-4 py-2 bg-green-600 text-white rounded">Open</button>
+        </div>
+      </section>
+
+      <section class="mt-4">
+        <h2 class="font-medium">Debug</h2>
+        <p class="text-sm text-gray-600">Messages logged below will help you test the integration.</p>
+        <div id="log" class="mt-2 p-3 bg-gray-100 rounded text-xs text-gray-800 max-h-40 overflow-auto"></div>
+      </section>
+    </main>
+
+    <footer class="mt-4 text-center text-xs text-gray-500">Telegram Mini App — template</footer>
+  </div>
+
+  <script>
+    const logEl = document.getElementById('log')
+    function log(msg){
+      const d = new Date().toLocaleTimeString()
+      logEl.innerHTML = `<div>[${d}] ${msg}</div>` + logEl.innerHTML
+    }
+
+    // Wait for the Telegram WebApp object to exist
+    const TG = window.Telegram ? window.Telegram.WebApp : null
+    if(!TG){
+      document.getElementById('status').textContent = 'Telegram SDK not found — opened outside Telegram?'
+      log('Telegram.WebApp not available. If you opened this page outside Telegram, the SDK is not present.')
+    } else {
+      document.getElementById('status').textContent = 'Telegram SDK ready'
+
+      // Expand the web app to full height
+      TG.expand()
+
+      // Show init data
+      const initData = {
+        initData: TG.initData || null,
+        initDataUnsafe: TG.initDataUnsafe || null,
+        colorScheme: TG.colorScheme || null,
+        isExpanded: TG.isExpanded || null,
+        platform: TG.platform || null
+      }
+      document.getElementById('initData').textContent = JSON.stringify(initData, null, 2)
+      log('Init data shown')
+
+      // MainButton usage
+      const mainBtnToggle = document.getElementById('mainBtnToggle')
+      mainBtnToggle.addEventListener('click', ()=>{
+        if(TG.MainButton.isVisible){
+          TG.MainButton.hide()
+          log('MainButton hidden')
+        } else {
+          TG.MainButton.setText('Confirm')
+          TG.MainButton.show()
+          log('MainButton shown')
+        }
+      })
+
+      TG.MainButton.onClick(()=>{
+        // Send the same payload as sendData button
+        const name = document.getElementById('name').value
+        const email = document.getElementById('email').value
+        const payload = {name, email, via:'MainButton'}
+        TG.sendData(JSON.stringify(payload))
+        log('MainButton clicked — payload sent')
+      })
+
+      // Send data using sendData
+      document.getElementById('sendDataBtn').addEventListener('click', ()=>{
+        const name = document.getElementById('name').value
+        const email = document.getElementById('email').value
+        const payload = {name, email, via:'sendDataBtn'}
+        TG.sendData(JSON.stringify(payload))
+        log('sendData called with payload: ' + JSON.stringify(payload))
+      })
+
+      // Open external link using Telegram's API (keeps context)
+      document.getElementById('openLinkBtn').addEventListener('click', ()=>{
+        const url = document.getElementById('extUrl').value
+        if(!url) return alert('Enter a URL')
+        TG.openLink(url)
+        log('openLink called: ' + url)
+      })
+
+      // Close web app
+      document.getElementById('closeBtn').addEventListener('click', ()=>{
+        TG.close()
+        log('close called')
+      })
+
+      // Handle theme changes
+      TG.onEvent('themeChanged', ()=>{
+        document.getElementById('status').textContent = 'Theme: ' + TG.colorScheme
+        log('Theme changed to ' + TG.colorScheme)
+      })
+
+      // Optionally read initDataUnsafe.user
+      if(TG.initDataUnsafe && TG.initDataUnsafe.user){
+        log('User: ' + (TG.initDataUnsafe.user.username || TG.initDataUnsafe.user.id))
+      }
+
+    }
+
+    // helper: friendly fallback for preview outside Telegram
+    if(!window.Telegram){
+      // show an overlay hint
+      const previewNote = document.createElement('div')
+      previewNote.innerHTML = '<div style="position:fixed;right:12px;bottom:12px;background:#fff;border:1px solid #ddd;padding:8px;border-radius:8px;font-size:12px;box-shadow:0 6px 24px rgba(0,0,0,0.06)">Preview mode: Telegram SDK not loaded</div>'
+      document.body.appendChild(previewNote)
+    }
+  </script>
+</body>
+</html>
